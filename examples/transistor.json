@@ -1,0 +1,24 @@
+[
+  {"apiVersion": "bell.wetware/v1", "kind": "Mission", "metadata": {"name": "transistor"},
+   "spec": {"statement": "Replace the vacuum tube in the switching network.", "steward": "kelly",
+            "metric": {"name": "gain", "direction": "max"}, "deltaMin": 0.5, "horizonYears": 10, "licence": "royalty-free"}},
+  {"apiVersion": "bell.wetware/v1", "kind": "Need", "metadata": {"name": "amplifier", "namespace": "transistor"},
+   "spec": {"statement": "An amplifier smaller, cooler and longer-lived than a vacuum tube.", "source": "economic", "user": "switching engineers"}},
+  {"apiVersion": "bell.wetware/v1", "kind": "Case", "metadata": {"name": "case-38139", "namespace": "transistor"},
+   "spec": {"title": "Solid state", "department": "research", "budget": {"turns": 40, "sandboxSeconds": 600}, "horizonTurns": 20}},
+  {"apiVersion": "bell.wetware/v1", "kind": "Group", "metadata": {"name": "semiconductors", "namespace": "transistor"},
+   "spec": {"case": "case-38139", "members": [
+     {"name": "shockley", "role": "staff", "discipline": "physics", "mode": "theory", "freedom": 0.6},
+     {"name": "brattain", "role": "staff", "discipline": "physics", "mode": "experiment", "freedom": 0.5},
+     {"name": "gibney", "role": "staff", "discipline": "chemistry", "mode": "experiment", "freedom": 0.5},
+     {"name": "pfann", "role": "assistant", "discipline": "metallurgy", "mode": "practice", "freedom": 0.3}]}},
+  {"apiVersion": "bell.wetware/v1", "kind": "Group", "metadata": {"name": "theory", "namespace": "transistor"},
+   "spec": {"case": "case-38139", "members": [
+     {"name": "bardeen", "role": "staff", "discipline": "physics", "mode": "theory", "freedom": 0.6},
+     {"name": "pierce", "role": "instigator", "discipline": "electrical-engineering", "mode": "theory", "freedom": 0.9},
+     {"name": "pearson", "role": "staff", "discipline": "chemistry", "mode": "experiment", "freedom": 0.5}]}},
+  {"apiVersion": "bell.wetware/v1", "kind": "Corridor", "metadata": {"name": "murray-hill", "namespace": "transistor"},
+   "spec": {"encountersPerTurn": 2, "seed": "1941"}},
+  {"apiVersion": "bell.wetware/v1", "kind": "Course", "metadata": {"name": "kelly-college", "namespace": "transistor"},
+   "spec": {"period": 2, "lessons": 5}}
+]

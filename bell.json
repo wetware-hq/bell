@@ -1,0 +1,266 @@
+{
+  "id": "bell",
+  "apiVersion": "bell.wetware/v1",
+  "source": {
+    "title": "The Idea Factory: Bell Labs and the Great Age of American Innovation",
+    "author": "Jon Gertner",
+    "year": 2012,
+    "publisher": "Penguin Press",
+    "url": "https://www.physics.rutgers.edu/~friedan/physics_readings/Gertner,%20Jon/Gertner,%20John,%202012,%20%22The%20Idea%20Factory%20-%20Bell%20Labs%20and%20the%20Great%20Age%20of%20American%20Innovation%22.pdf",
+    "sha256": "0bd1e44ed1fd7e8e6fadca4814f7f2aa2398ef61cd8defd47ea573e66c2dd5a5",
+    "use": "cite only; never vendored",
+    "plaintext": {
+      "converter": "markitdown[pdf]==0.1.9",
+      "command": "uvx --from 'markitdown[pdf]==0.1.9' markitdown source/idea.pdf > source/idea.md",
+      "sha256": "0c68b421ce21778661430c12c3ad08dfcc85e950ab0371e19f9bd4679fb804c4",
+      "lines": 15640
+    }
+  },
+  "cites": {
+    "intro.ict": {
+      "chapter": "Introduction",
+      "line": 174,
+      "phrase": "an institute of creative technology.” This"
+    },
+    "intro.things": {
+      "chapter": "Introduction",
+      "line": 180,
+      "phrase": "make them into"
+    },
+    "system.isolate": {
+      "chapter": "Three. SYSTEM",
+      "line": 1499,
+      "phrase": "isolate its"
+    },
+    "solid.corridor": {
+      "chapter": "Five. SOLID STATE",
+      "line": 2497,
+      "phrase": "seven hundred feet"
+    },
+    "solid.modules": {
+      "chapter": "Five. SOLID STATE",
+      "line": 2507,
+      "phrase": "six-foot increments"
+    },
+    "solid.groups": {
+      "chapter": "Five. SOLID STATE",
+      "line": 2564,
+      "phrase": "Essentially Kelly was creating interdisciplinary"
+    },
+    "solid.case": {
+      "chapter": "Five. SOLID STATE",
+      "line": 2595,
+      "phrase": "Case 38139"
+    },
+    "magic.innovation": {
+      "chapter": "Six. HOUSE OF MAGIC",
+      "line": 3499,
+      "phrase": "then an innovation defined"
+    },
+    "magic.many": {
+      "chapter": "Six. HOUSE OF MAGIC",
+      "line": 3501,
+      "phrase": "single person, or"
+    },
+    "formula.reservoir": {
+      "chapter": "Nine. FORMULA",
+      "line": 4920,
+      "phrase": "reservoir of completely new knowledge"
+    },
+    "formula.gates": {
+      "chapter": "Nine. FORMULA",
+      "line": 4925,
+      "phrase": "possible, plausible, necessary, and"
+    },
+    "formula.chain": {
+      "chapter": "Nine. FORMULA",
+      "line": 4929,
+      "phrase": "discovery, to (2) development"
+    },
+    "formula.organism": {
+      "chapter": "Nine. FORMULA",
+      "line": 4942,
+      "phrase": "a living organism"
+    },
+    "formula.book": {
+      "chapter": "Nine. FORMULA",
+      "line": 4953,
+      "phrase": "the guy who wrote the book"
+    },
+    "formula.noturn": {
+      "chapter": "Nine. FORMULA",
+      "line": 4961,
+      "phrase": "not be turned away"
+    },
+    "formula.proximity": {
+      "chapter": "Nine. FORMULA",
+      "line": 4962,
+      "phrase": "Physical proximity"
+    },
+    "formula.roam": {
+      "chapter": "Nine. FORMULA",
+      "line": 4985,
+      "phrase": "roam free"
+    },
+    "formula.need": {
+      "chapter": "Nine. FORMULA",
+      "line": 5002,
+      "phrase": "definite need"
+    },
+    "formula.economic": {
+      "chapter": "Nine. FORMULA",
+      "line": 5005,
+      "phrase": "economic needs"
+    },
+    "formula.operational": {
+      "chapter": "Nine. FORMULA",
+      "line": 5011,
+      "phrase": "operational needs"
+    },
+    "formula.cultural": {
+      "chapter": "Nine. FORMULA",
+      "line": 5014,
+      "phrase": "cultural necessity"
+    },
+    "formula.military": {
+      "chapter": "Nine. FORMULA",
+      "line": 5017,
+      "phrase": "military necessity"
+    },
+    "formula.mass": {
+      "chapter": "Nine. FORMULA",
+      "line": 5024,
+      "phrase": "critical mass"
+    },
+    "formula.college": {
+      "chapter": "Nine. FORMULA",
+      "line": 5034,
+      "phrase": "Kelly College"
+    },
+    "formula.tas": {
+      "chapter": "Nine. FORMULA",
+      "line": 5049,
+      "phrase": "keepers of practical information"
+    },
+    "formula.money": {
+      "chapter": "Nine. FORMULA",
+      "line": 5057,
+      "phrase": "stable stream of dollars"
+    },
+    "formula.horizon": {
+      "chapter": "Nine. FORMULA",
+      "line": 5062,
+      "phrase": "five, ten, and even twenty years"
+    },
+    "formula.markets": {
+      "chapter": "Nine. FORMULA",
+      "line": 5064,
+      "phrase": "markets for its products"
+    },
+    "formula.focus": {
+      "chapter": "Nine. FORMULA",
+      "line": 5071,
+      "phrase": "focuses the mind"
+    },
+    "formula.demands": {
+      "chapter": "Nine. FORMULA",
+      "line": 5073,
+      "phrase": "stimulates and frequently demands"
+    },
+    "silicon.mistakes": {
+      "chapter": "Ten. SILICON",
+      "line": 5680,
+      "phrase": "In development, mistakes"
+    },
+    "silicon.rule": {
+      "chapter": "Ten. SILICON",
+      "line": 5684,
+      "phrase": "Kelly’s rule: Better, or"
+    },
+    "empire.licence": {
+      "chapter": "Eleven. EMPIRE",
+      "line": 6004,
+      "phrase": "royalty-free to all applicants"
+    },
+    "instigator.freedom": {
+      "chapter": "Twelve. AN INSTIGATOR",
+      "line": 6309,
+      "phrase": "Too much freedom is horrible"
+    },
+    "instigator.role": {
+      "chapter": "Twelve. AN INSTIGATOR",
+      "line": 6365,
+      "phrase": "steered a course for himself"
+    },
+    "instigator.should": {
+      "chapter": "Twelve. AN INSTIGATOR",
+      "line": 6383,
+      "phrase": "Should? What does should mean"
+    },
+    "instigator.past": {
+      "chapter": "Twelve. AN INSTIGATOR",
+      "line": 6491,
+      "phrase": "eyes firmly on the past"
+    },
+    "futures.asked": {
+      "chapter": "Fourteen. FUTURES, REAL AND IMAGINED",
+      "line": 7509,
+      "phrase": "never asked users"
+    },
+    "echoes.management": {
+      "chapter": "Twenty. ECHOES",
+      "line": 11567,
+      "phrase": "A technically competent management all the way to the top."
+    },
+    "echoes.funds": {
+      "chapter": "Twenty. ECHOES",
+      "line": 11568,
+      "phrase": "Researchers didn’t have to raise funds."
+    },
+    "echoes.years": {
+      "chapter": "Twenty. ECHOES",
+      "line": 11569,
+      "phrase": "supported for years"
+    },
+    "echoes.terminate": {
+      "chapter": "Twenty. ECHOES",
+      "line": 11571,
+      "phrase": "terminated without damning"
+    },
+    "echoes.circumscribed": {
+      "chapter": "Twenty. ECHOES",
+      "line": 11589,
+      "phrase": "circumscribed freedom"
+    }
+  },
+  "defaults": {
+    "replicates": 3,
+    "encountersPerTurn": 2,
+    "coursePeriod": 4,
+    "lessons": 5,
+    "memosInContext": 6,
+    "freedom": {
+      "min": 0.1,
+      "max": 0.9,
+      "genius": 1.0
+    }
+  },
+  "refusals": [
+    "invalid",
+    "not_found", "unauthorized",
+    "conflict",
+    "immutable",
+    "unbilled",
+    "case_closed",
+    "over_budget",
+    "monodisciplinary",
+    "too_free",
+    "turned_away",
+    "instigator_builds",
+    "unneeded",
+    "implausible",
+    "uneconomical",
+    "closed_loop",
+    "unknown_cite"
+  ]
+}
