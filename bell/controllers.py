@@ -123,7 +123,7 @@ class Fleet:
                if e["spec"].get("turn") == turn and _name(me) in (e["spec"]["a"], e["spec"]["b"])}
         lessons = [x for c in self.api.list("Course", ns) for x in c.get("status", {}).get("lessons", [])]
         def brief(m: dict) -> dict:
-            return {"name": _name(m)} | {k: m["spec"][k] for k in ("author", "kind", "title", "body", "cites")}
+            return {"name": _name(m)} | {k: m["spec"].get(k, []) for k in ("author", "kind", "title", "body", "cites")}
         return {
             "turn": turn,
             "mission": mission["spec"],
