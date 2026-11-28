@@ -116,3 +116,14 @@ def test_validation_messages():
         api.create({"apiVersion": "bell.wetware/v1", "kind": "Mission", "metadata": {"name": "m"},
                     "spec": {"statement": "s", "steward": "k", "metric": {"name": "x", "direction": "up"}, "deltaMin": 0}})
     assert e.value.reason == "invalid" and "direction" in e.value.message
+
+
+def test_stale_put_conflicts(http):
+    need = http.get(f"{NS}/needs/amplifier").json()
+    stale = copy.deepcopy(need)
+    need["spec"]["statement"] = "first edit"
+    assert http.put(f"{NS}/needs/amplifier", json=need).status_code == 200
+    stale["spec"]["statement"] = "stale edit"
+    r = http.put(f"{NS}/needs/amplifier", json=stale)
+    assert r.status_code == 409 and r.json()["reason"] == "conflict"
+    assert http.get(f"{NS}/needs/amplifier").json()["spec"]["statement"] == "first edit"

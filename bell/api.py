@@ -199,8 +199,6 @@ class Server:
         kind, ns, name = self._envelope(obj)
         if self.store.get(self.key(kind, ns, name)) is None:
             return self.create(obj)
-        obj = copy.deepcopy(obj)
-        obj["metadata"].pop("resourceVersion", None)
         return self.replace(obj)
 
     @_locked
