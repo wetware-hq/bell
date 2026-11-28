@@ -186,6 +186,6 @@ def test_fleet_runs_over_http(lab):
 
 def test_uncited_memo_does_not_halt_turn(lab):
     run(lab, turns=1)
-    lab.create({"kind": "Memo", "metadata": {"name": "uncited", "namespace": NS},
+    lab.create({"apiVersion": "bell.wetware/v1", "kind": "Memo", "metadata": {"name": "uncited", "namespace": NS},
                 "spec": {"author": "bardeen", "case": "case-38139", "kind": "idea", "title": "t", "body": "b"}})
     assert run(lab, turns=1)[0]["refusals"] == []
