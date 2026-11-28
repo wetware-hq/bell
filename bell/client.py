@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import urllib.error
 import urllib.request
 
@@ -11,8 +12,9 @@ from .kinds import API_VERSION, KINDS
 
 
 class HttpClient:
-    def __init__(self, base: str, timeout: float = 30):
+    def __init__(self, base: str, timeout: float = 30, token: str | None = None):
         self.base, self.timeout = base.rstrip("/") + f"/apis/{API_VERSION}", timeout
+        self.token = token or os.environ.get("BELL_TOKEN")
 
     def _path(self, kind: str, ns: str | None, name: str | None = None) -> str:
         m = KINDS[kind]
@@ -21,8 +23,10 @@ class HttpClient:
 
     def _call(self, method: str, path: str, body: dict | None = None) -> dict:
         data = json.dumps(body).encode() if body is not None else None
-        req = urllib.request.Request(self.base + path, data=data, method=method,
-                                     headers={"content-type": "application/json"})
+        headers = {"content-type": "application/json"}
+        if self.token:
+            headers["authorization"] = f"Bearer {self.token}"
+        req = urllib.request.Request(self.base + path, data=data, method=method, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 return json.loads(r.read())

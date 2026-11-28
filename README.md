@@ -31,6 +31,7 @@ Modal (Dict = etcd, ASGI = API server, cron = reconciler, Sandbox = checks):
 ```sh
 uv sync --extra modal
 modal secret create bell-openrouter OPENROUTER_API_KEY=...
+modal secret create bell-api BELL_TOKEN=$(openssl rand -hex 32)   # callers send Authorization: Bearer $BELL_TOKEN
 uv run modal deploy modal_app.py
 curl -X POST "$URL/apis/bell.wetware/v1/missions" -d @mission.json -H 'content-type: application/json'
 ```

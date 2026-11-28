@@ -135,3 +135,12 @@ def test_group_member_names_must_be_valid(lab):
     with pytest.raises(ApiError) as e:
         lab.replace(g)
     assert "RFC 1123" in e.value.message
+
+
+def test_bearer_token_guards_everything_but_healthz(lab):
+    c = TestClient(create_app(lab, token="s3cret"))
+    assert c.get("/healthz").status_code == 200
+    r = c.get(f"{NS}/needs")
+    assert r.status_code == 401 and r.json()["reason"] == "unauthorized"
+    assert c.get(f"{NS}/needs", headers={"authorization": "Bearer wrong"}).status_code == 401
+    assert c.get(f"{NS}/needs", headers={"authorization": "Bearer s3cret"}).status_code == 200

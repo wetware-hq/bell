@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hmac
+import os
 from typing import Any
 
 from fastapi import Body, FastAPI, Query, Request
@@ -25,10 +27,20 @@ def _labels(selector: str | None) -> dict | None:
     return dict(p.split("=", 1) for p in selector.split(",") if "=" in p)
 
 
-def create_app(server: Server | None = None) -> FastAPI:
+def create_app(server: Server | None = None, token: str | None = None) -> FastAPI:
+    """Serve `server`. If `token` (or $BELL_TOKEN) is set, every route but /healthz needs `Bearer <token>`."""
     server = server or Server()
+    token = token or os.environ.get("BELL_TOKEN")
     app = FastAPI(title="bell", version=API_VERSION)
     app.state.server = server
+
+    @app.middleware("http")
+    async def _auth(request: Request, call_next):
+        if token and request.url.path != "/healthz":
+            got = request.headers.get("authorization", "")
+            if not hmac.compare_digest(got.encode(), f"Bearer {token}".encode()):
+                return JSONResponse(ApiError("unauthorized", "missing or wrong bearer token", 401).status(), status_code=401)
+        return await call_next(request)
 
     @app.exception_handler(ApiError)
     async def _err(_: Request, e: ApiError) -> JSONResponse:

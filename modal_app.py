@@ -1,6 +1,7 @@
 """bell on Modal: Dict as etcd, an ASGI API server, a cron reconciler, Sandboxes for checks.
 
     modal secret create bell-openrouter OPENROUTER_API_KEY=...   # inference key
+    modal secret create bell-api BELL_TOKEN=$(openssl rand -hex 32)  # API bearer token
     modal deploy modal_app.py
 """
 
@@ -24,7 +25,7 @@ check_image = modal.Image.debian_slim(python_version="3.12")
 store = modal.Dict.from_name("bell-store", create_if_missing=True)
 
 
-@app.function(image=image, max_containers=1)
+@app.function(image=image, max_containers=1, secrets=[modal.Secret.from_name("bell-api")])
 @modal.concurrent(max_inputs=32)
 @modal.asgi_app()
 def api():
@@ -54,7 +55,7 @@ class SandboxChecker:
 
 
 @app.function(image=image, schedule=modal.Period(minutes=10), timeout=3000,
-              secrets=[modal.Secret.from_name("bell-openrouter")])
+              secrets=[modal.Secret.from_name("bell-openrouter"), modal.Secret.from_name("bell-api")])
 def reconcile() -> list[dict]:
     from bell.client import HttpClient
     from bell.controllers import Fleet

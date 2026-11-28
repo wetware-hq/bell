@@ -247,7 +247,7 @@
   },
   "refusals": [
     "invalid",
-    "not_found",
+    "not_found", "unauthorized",
     "conflict",
     "immutable",
     "unbilled",

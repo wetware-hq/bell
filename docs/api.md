@@ -42,6 +42,7 @@ A refusal is a Kubernetes `Status` object: `{"apiVersion":"v1","kind":"Status","
 |---|---|---|
 | `invalid` | 422 | malformed envelope or spec |
 | `not_found` | 404 | object, kind or namespace missing |
+| `unauthorized` | 401 | `BELL_TOKEN` is set and the request lacks `Authorization: Bearer <token>` |
 | `conflict` | 409 | already exists, or stale `resourceVersion` |
 | `immutable` | 409 | Memo spec changed; write a new memo that cites it |
 | `unbilled` | 422 | work names no existing Case |
