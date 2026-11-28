@@ -37,8 +37,8 @@ def create_app(server: Server | None = None, token: str | None = None) -> FastAP
     @app.middleware("http")
     async def _auth(request: Request, call_next):
         if token and request.url.path != "/healthz":
-            got = request.headers.get("authorization", "")
-            if not hmac.compare_digest(got.encode(), f"Bearer {token}".encode()):
+            scheme, _, cred = request.headers.get("authorization", "").partition(" ")
+            if scheme.lower() != "bearer" or not hmac.compare_digest(cred.strip().encode(), token.encode()):
                 return JSONResponse(ApiError("unauthorized", "missing or wrong bearer token", 401).status(), status_code=401)
         return await call_next(request)
 

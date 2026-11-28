@@ -144,3 +144,4 @@ def test_bearer_token_guards_everything_but_healthz(lab):
     assert r.status_code == 401 and r.json()["reason"] == "unauthorized"
     assert c.get(f"{NS}/needs", headers={"authorization": "Bearer wrong"}).status_code == 401
     assert c.get(f"{NS}/needs", headers={"authorization": "Bearer s3cret"}).status_code == 200
+    assert c.get(f"{NS}/needs", headers={"authorization": "bearer s3cret"}).status_code == 200
