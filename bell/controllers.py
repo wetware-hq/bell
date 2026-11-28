@@ -203,7 +203,7 @@ class Fleet:
 
     def think(self, ns: str, turn: int, report: dict) -> None:
         for me in self.api.list("Member", ns):
-            if _phase(me, "") != "Active":
+            if _phase(me, "") != "Active" or me.get("status", {}).get("lastTurn") == turn:
                 continue
             case = self._case_of(ns, me)
             if case is None or _phase(case, "Open") != "Open" or self._remaining(case)[0] <= 0:

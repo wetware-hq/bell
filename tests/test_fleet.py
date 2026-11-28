@@ -240,3 +240,15 @@ def test_members_removed_from_roster_stop_thinking(lab):
     pfann = lab.get("Member", "pfann", NS)
     assert pfann["status"]["phase"] == "Unassigned"
     assert pfann["status"]["lastTurn"] == 0
+
+
+def test_retried_turn_does_not_rebill_members(lab):
+    fleet = Fleet(lab, ScriptedMind(script), LocalChecker())
+    fleet.staff(NS)
+    fleet.fund(NS, 0)
+    for _ in range(2):
+        report = {"made": [], "refusals": []}
+        fleet.think(NS, 0, report)
+    active = sum(m["status"]["phase"] == "Active" for m in lab.list("Member", NS))
+    assert lab.get("Case", "case-38139", NS)["status"]["spent"]["turns"] == active
+    assert report == {"made": [], "refusals": []}
