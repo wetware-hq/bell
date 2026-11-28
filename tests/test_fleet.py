@@ -215,3 +215,17 @@ def test_weakest_replicate_must_clear_delta(lab):
         fleet.turn(NS)
     inv = lab.get("Invention", "brattain-t1", NS)
     assert inv["status"]["phase"] == "Refuted"
+
+
+def test_develop_stops_when_sandbox_budget_runs_out(lab):
+    case = lab.get("Case", "case-38139", NS)
+    case["spec"]["budget"]["sandboxSeconds"] = 1.5
+    lab.replace(case)
+    checker = SeqChecker(b=[1.0] * 3, c=[9.0] * 3)
+    fleet = Fleet(lab, ScriptedMind(seq_script), checker)
+    for _ in range(2):
+        fleet.turn(NS)
+    assert checker.calls == 2
+    inv = lab.get("Invention", "brattain-t1", NS)
+    assert inv["status"]["phase"] == "Inconclusive"
+    assert "budget" in inv["status"]["reason"]

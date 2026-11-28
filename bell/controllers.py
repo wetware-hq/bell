@@ -247,6 +247,8 @@ class Fleet:
             try:
                 for _ in range(reps):
                     for arm in ("baseline", "candidate"):
+                        if self._remaining(case)[1] <= 0:
+                            raise RuntimeError("uneconomical: case sandbox budget exhausted")
                         r = self.checker.run(c[arm], c.get("image"))
                         runs[arm].append(r)
                         self._bill(ns, case, seconds=r.get("seconds", 0))
