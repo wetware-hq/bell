@@ -268,3 +268,10 @@ def test_inactive_experts_are_not_offered_or_asked(lab):
     assert all("pfann" not in xs for xs in seen.values())
     assert [r["member"] for r in reports[0]["refusals"] if r["reason"] == "invalid"] == ["bardeen"]
     assert lab.find("Encounter", "t1-ask-bardeen", NS) is None
+
+
+def test_exact_delta_counts_as_better(lab):
+    fleet = Fleet(lab, ScriptedMind(seq_script), SeqChecker(b=[0.9] * 3, c=[1.4] * 3))
+    for _ in range(2):
+        fleet.turn(NS)
+    assert lab.get("Invention", "brattain-t1", NS)["status"]["verdict"] == "better"
