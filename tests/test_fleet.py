@@ -252,3 +252,19 @@ def test_retried_turn_does_not_rebill_members(lab):
     active = sum(m["status"]["phase"] == "Active" for m in lab.list("Member", NS))
     assert lab.get("Case", "case-38139", NS)["status"]["spent"]["turns"] == active
     assert report == {"made": [], "refusals": []}
+
+
+def test_inactive_experts_are_not_offered_or_asked(lab):
+    run(lab, turns=1)
+    g = lab.get("Group", "semiconductors", NS)
+    g["spec"]["members"] = [m for m in g["spec"]["members"] if m["name"] != "pfann"]
+    lab.replace(g)
+    seen = {}
+
+    def ask_pfann(member, ctx):
+        seen[member["metadata"]["name"]] = [x["name"] for x in ctx["experts"]]
+        return {"ask": {"expert": "pfann", "question": "?"}} if member["metadata"]["name"] == "bardeen" else {}
+    reports = run(lab, fn=ask_pfann, turns=1)
+    assert all("pfann" not in xs for xs in seen.values())
+    assert [r["member"] for r in reports[0]["refusals"] if r["reason"] == "invalid"] == ["bardeen"]
+    assert lab.find("Encounter", "t1-ask-bardeen", NS) is None

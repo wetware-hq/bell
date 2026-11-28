@@ -139,7 +139,7 @@ class Fleet:
             "encountered": [brief(m) for m in memos if m["spec"]["author"] in met][-n:],
             "lessons": [brief(m) for m in memos if _name(m) in lessons],
             "experts": [{"name": _name(x)} | {k: x["spec"][k] for k in ("role", "discipline", "mode")}
-                        for x in self.api.list("Member", ns) if _name(x) != _name(me)],
+                        for x in self.api.list("Member", ns) if _name(x) != _name(me) and _phase(x, "") == "Active"],
             "asked": [{"encounter": _name(e), "from": e["spec"]["a"], "question": e["spec"]["question"]}
                       for e in self.api.list("Encounter", ns)
                       if e["spec"]["reason"] == "ask" and e["spec"]["b"] == _name(me) and not e.get("status", {}).get("answer")],
@@ -175,7 +175,9 @@ class Fleet:
                                                     "cites": a.get("cites", []), "needs": []}))
             self.api.patch_status("Encounter", a["encounter"], ns, {"answer": name, "answeredTurn": turn})
             made.append(f"Memo/{name}")
-        ask = action.get("ask")
+        ask, absent = action.get("ask"), None
+        if ask and _phase(self.api.find("Member", ask.get("expert", ""), ns) or {}, "") != "Active":
+            absent, ask = ask.get("expert", ""), None
         if ask:
             name = f"t{turn}-ask-{mine}"
             self.api.create(_obj("Encounter", ns, name, {"a": mine, "b": ask.get("expert", ""), "reason": "ask",
@@ -195,6 +197,8 @@ class Fleet:
             made.append(f"Invention/{name}")
         if asked:
             raise ApiError("turned_away", f"{mine} left questions unanswered: {sorted(asked)}")
+        if absent is not None:
+            raise ApiError("invalid", f"expert {absent!r} is not an active member")
         return made
 
     def context_asks(self, ns: str, mine: str) -> list[dict]:
