@@ -29,11 +29,16 @@ store = modal.Dict.from_name("bell-store", create_if_missing=True)
 @modal.concurrent(max_inputs=32)
 @modal.asgi_app()
 def api():
+    import os
+
     from bell.api import Server
     from bell.http import create_app
     from bell.store import MappingStore
 
-    return create_app(Server(MappingStore(store)))
+    token = os.environ.get("BELL_TOKEN", "").strip()
+    if not token:
+        raise RuntimeError("the bell-api secret must set a non-empty BELL_TOKEN; refusing to serve unauthenticated")
+    return create_app(Server(MappingStore(store)), token=token)
 
 
 class SandboxChecker:
