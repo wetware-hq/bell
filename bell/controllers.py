@@ -255,7 +255,7 @@ class Fleet:
                 continue
             b = [sign * r["metric"] for r in runs["baseline"]]
             x = [sign * r["metric"] for r in runs["candidate"]]
-            better = min(x) > max(b) and mean(x) - mean(b) >= mission["deltaMin"]
+            better = min(x) > max(b) and min(x) - max(b) >= mission["deltaMin"]
             bc, xc = [r.get("cost") for r in runs["baseline"]], [r.get("cost") for r in runs["candidate"]]
             cheaper = None not in bc + xc and max(xc) < min(bc) and mean(x) >= mean(b)
             verdict = "both" if better and cheaper else "better" if better else "cheaper" if cheaper else None

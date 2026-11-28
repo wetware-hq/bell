@@ -189,3 +189,29 @@ def test_uncited_memo_does_not_halt_turn(lab):
     lab.create({"apiVersion": "bell.wetware/v1", "kind": "Memo", "metadata": {"name": "uncited", "namespace": NS},
                 "spec": {"author": "bardeen", "case": "case-38139", "kind": "idea", "title": "t", "body": "b"}})
     assert run(lab, turns=1)[0]["refusals"] == []
+
+
+class SeqChecker:
+    """Returns queued metrics per arm, tagged by argv[0]."""
+
+    def __init__(self, **arms):
+        self.arms, self.calls = {k: list(v) for k, v in arms.items()}, 0
+
+    def run(self, argv, image=None):
+        self.calls += 1
+        return {"metric": self.arms[argv[0]].pop(0), "cost": 1.0, "seconds": 1.0}
+
+
+def seq_script(member, ctx):
+    out = script(member, ctx)
+    if "invention" in out:
+        out["invention"]["check"] = {"baseline": ["b"], "candidate": ["c"]}
+    return out
+
+
+def test_weakest_replicate_must_clear_delta(lab):
+    fleet = Fleet(lab, ScriptedMind(seq_script), SeqChecker(b=[1.0] * 3, c=[1.2, 9.0, 9.0]))
+    for _ in range(2):
+        fleet.turn(NS)
+    inv = lab.get("Invention", "brattain-t1", NS)
+    assert inv["status"]["phase"] == "Refuted"
