@@ -4,14 +4,12 @@ from __future__ import annotations
 
 import copy
 import hashlib
-import re
 import threading
 from typing import Any
 
-from .kinds import API_VERSION, KINDS
+from .kinds import API_VERSION, KINDS, NAME
 from .store import EVENT_PREFIX, MappingStore
 
-NAME = re.compile(r"^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$")
 CODES = {"not_found": 404, "conflict": 409, "immutable": 409}
 
 

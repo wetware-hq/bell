@@ -7,12 +7,14 @@ returns a list of (reason, message); an empty list admits the object.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any, Callable
 
 SPEC = json.loads((Path(__file__).resolve().parent.parent / "bell.json").read_text(encoding="utf-8"))
 API_VERSION = SPEC["apiVersion"]
 DEFAULTS = SPEC["defaults"]
+NAME = re.compile(r"^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$")
 
 DEPARTMENTS = ("research", "systems", "development")
 NEED_SOURCES = ("economic", "operational", "cultural", "defense", "derived")
@@ -108,6 +110,8 @@ def group(s: dict) -> Errors:
             e.append(("invalid", "each member must be an object"))
             continue
         _str(m, "name", e)
+        if isinstance(m.get("name"), str) and m["name"] and not NAME.match(m["name"]):
+            e.append(("invalid", f"member name {m['name']!r} must be a lowercase RFC 1123 name"))
         e += member({**m, "group": s.get("case", "_")})
     if e:
         return e

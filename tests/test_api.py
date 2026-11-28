@@ -127,3 +127,11 @@ def test_stale_put_conflicts(http):
     r = http.put(f"{NS}/needs/amplifier", json=stale)
     assert r.status_code == 409 and r.json()["reason"] == "conflict"
     assert http.get(f"{NS}/needs/amplifier").json()["spec"]["statement"] == "first edit"
+
+
+def test_group_member_names_must_be_valid(lab):
+    g = copy.deepcopy(lab.get("Group", "theory", "transistor"))
+    g["spec"]["members"][0]["name"] = "Bardeen"
+    with pytest.raises(ApiError) as e:
+        lab.replace(g)
+    assert "RFC 1123" in e.value.message
