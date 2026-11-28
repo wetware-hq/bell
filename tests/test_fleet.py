@@ -275,3 +275,11 @@ def test_exact_delta_counts_as_better(lab):
     for _ in range(2):
         fleet.turn(NS)
     assert lab.get("Invention", "brattain-t1", NS)["status"]["verdict"] == "better"
+
+
+@pytest.mark.parametrize("expert", ["Mr Pierce", "a/b", 7])
+def test_malformed_expert_names_are_refused(lab, expert):
+    def ask(member, ctx):
+        return {"ask": {"expert": expert, "question": "?"}} if member["metadata"]["name"] == "bardeen" else {}
+    reports = run(lab, fn=ask, turns=1)
+    assert [r["member"] for r in reports[0]["refusals"] if r["reason"] == "invalid"] == ["bardeen"]

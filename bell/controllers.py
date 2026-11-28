@@ -13,7 +13,7 @@ from statistics import mean
 from typing import Any, Protocol
 
 from .api import ApiError
-from .kinds import API_VERSION, DEFAULTS
+from .kinds import API_VERSION, DEFAULTS, NAME
 
 
 class Mind(Protocol):
@@ -177,7 +177,9 @@ class Fleet:
             self.api.patch_status("Encounter", a["encounter"], ns, {"answer": name, "answeredTurn": turn})
             made.append(f"Memo/{name}")
         ask, absent = action.get("ask"), None
-        if ask and _phase(self.api.find("Member", ask.get("expert", ""), ns) or {}, "") != "Active":
+        expert = ask.get("expert") if ask else None
+        if ask and not (isinstance(expert, str) and NAME.match(expert)
+                        and _phase(self.api.find("Member", expert, ns) or {}, "") == "Active"):
             absent, ask = ask.get("expert", ""), None
         if ask:
             name = f"t{turn}-ask-{mine}"
