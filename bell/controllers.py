@@ -60,8 +60,10 @@ class Fleet:
 
     # 1. staff: groups declare members; members exist with standing --------
     def staff(self, ns: str) -> None:
+        declared = set()
         for g in self.api.list("Group", ns):
             for m in g["spec"]["members"]:
+                declared.add(m["name"])
                 spec = {k: v for k, v in m.items() if k != "name"} | {"group": _name(g)}
                 cur = self.api.find("Member", m["name"], ns)
                 if cur is None or cur["spec"] != spec:
@@ -72,6 +74,9 @@ class Fleet:
                 if _phase(cur, "") != want:
                     st = cur.get("status", {})
                     self.api.patch_status("Member", m["name"], ns, {"phase": want, "standing": st.get("standing", 0)})
+        for me in self.api.list("Member", ns):
+            if _name(me) not in declared and _phase(me, "") != "Unassigned":
+                self.api.patch_status("Member", _name(me), ns, {"phase": "Unassigned"})
 
     # 2. fund: stable money, finite cases, termination without damnation ---
     def fund(self, ns: str, turn: int) -> None:

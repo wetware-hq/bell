@@ -229,3 +229,14 @@ def test_develop_stops_when_sandbox_budget_runs_out(lab):
     inv = lab.get("Invention", "brattain-t1", NS)
     assert inv["status"]["phase"] == "Inconclusive"
     assert "budget" in inv["status"]["reason"]
+
+
+def test_members_removed_from_roster_stop_thinking(lab):
+    run(lab, turns=1)
+    g = lab.get("Group", "semiconductors", NS)
+    g["spec"]["members"] = [m for m in g["spec"]["members"] if m["name"] != "pfann"]
+    lab.replace(g)
+    run(lab, turns=1)
+    pfann = lab.get("Member", "pfann", NS)
+    assert pfann["status"]["phase"] == "Unassigned"
+    assert pfann["status"]["lastTurn"] == 0
