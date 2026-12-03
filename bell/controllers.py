@@ -1,19 +1,21 @@
 """Controllers: one turn of Bell Labs, reconciled per Mission (namespace).
 
-Order of a turn: staff -> fund -> corridor -> think -> systems -> develop
--> release -> college -> tally. Every controller is idempotent.
+Order of a turn: staff -> fund -> corridor -> schedule -> think -> systems
+-> develop -> release -> validate -> college -> tally. Every controller is idempotent.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 from math import isclose
 import random
+import re
 from statistics import mean
 from typing import Any, Protocol
 
 from .api import ApiError
-from .kinds import API_VERSION, DEFAULTS, NAME
+from .kinds import API_VERSION, DEFAULTS, NAME, TASK_TERMINAL
 
 
 class Mind(Protocol):
@@ -62,19 +64,28 @@ class Fleet:
     # 1. staff: groups declare members; members exist with standing --------
     def staff(self, ns: str) -> None:
         declared = set()
-        for g in self.api.list("Group", ns):
-            for m in g["spec"]["members"]:
+        pending = [(g, m) for g in self.api.list("Group", ns) for m in g["spec"]["members"]]
+        ordered: list[tuple[dict, dict]] = []
+        while pending:
+            ready = [(g, m) for g, m in pending
+                     if not m.get("parent") or self.api.find("Member", m["parent"], ns) is not None]
+            if not ready:
+                ready = pending
+            pending = [item for item in pending if item not in ready]
+            for g, m in ready:
                 declared.add(m["name"])
                 spec = {k: v for k, v in m.items() if k != "name"} | {"group": _name(g)}
                 cur = self.api.find("Member", m["name"], ns)
                 if cur is None or cur["spec"] != spec:
                     self.api.apply(_obj("Member", ns, m["name"], spec, {"group": _name(g)}))
-                cur = self.api.get("Member", m["name"], ns)
-                case = self.api.find("Case", g["spec"]["case"], ns)
-                want = "Active" if case and _phase(case, "Open") == "Open" else "Unassigned"
-                if _phase(cur, "") != want:
-                    st = cur.get("status", {})
-                    self.api.patch_status("Member", m["name"], ns, {"phase": want, "standing": st.get("standing", 0)})
+                ordered.append((g, m))
+        for g, m in ordered:
+            cur = self.api.get("Member", m["name"], ns)
+            case = self.api.find("Case", g["spec"]["case"], ns)
+            want = "Active" if case and _phase(case, "Open") == "Open" else "Unassigned"
+            if _phase(cur, "") != want:
+                st = cur.get("status", {})
+                self.api.patch_status("Member", m["name"], ns, {"phase": want, "standing": st.get("standing", 0)})
         for me in self.api.list("Member", ns):
             if _name(me) not in declared and _phase(me, "") != "Unassigned":
                 self.api.patch_status("Member", _name(me), ns, {"phase": "Unassigned"})
@@ -118,6 +129,62 @@ class Fleet:
                 out.append(self.api.create(_obj("Encounter", ns, name, {"a": _name(a), "b": _name(b), "reason": "chance", "turn": turn})))
         return out
 
+    # 3b. schedule: DAG unblocking + direct execution capture (Q_VARS) -------
+    def schedule(self, ns: str, turn: int) -> None:
+        tasks = self.api.list("Task", ns)
+        by_name = {_name(t): t for t in tasks}
+        for t in tasks:
+            phase = _phase(t, "Planned")
+            blocked = any(_phase(by_name.get(d, {}), "Planned") != "Completed" for d in t["spec"].get("dependsOn", []))
+            st = t.get("status", {})
+            if st.get("phase") != phase or st.get("blocked") != blocked:
+                updated = self.api.patch_status("Task", _name(t), ns, {"phase": phase, "blocked": blocked})
+                by_name[_name(t)] = updated
+        for t in list(by_name.values()):
+            if _phase(t, "Planned") != "Planned" or t.get("status", {}).get("blocked"):
+                continue
+            run = t["spec"].get("run")
+            if not run:
+                continue
+            case = self.api.find("Case", t["spec"]["case"], ns)
+            if case is None or _phase(case, "Open") != "Open" or self._remaining(case)[1] <= 0:
+                continue
+            self.api.patch_status("Task", _name(t), ns, {"phase": "InProgress", "blocked": False})
+            try:
+                r = self.checker.run(run["argv"], run.get("image"))
+                self._bill(ns, case, seconds=r.get("seconds", 0))
+                raw_vars = r.get("vars") if isinstance(r.get("vars"), dict) else r
+                req = t["spec"].get("requires", [])
+                missing = [k for k in req if k not in raw_vars]
+                if missing:
+                    self.api.patch_status("Task", _name(t), ns, {"phase": "Failed", "reason": f"missing required vars: {missing}"})
+                    continue
+                captured = {k: raw_vars[k] for k in req} if req else (dict(r["vars"]) if isinstance(r.get("vars"), dict) else {})
+                self.api.patch_status("Task", _name(t), ns, {"vars": captured, "reason": None})
+                for k, v in sorted(captured.items()):
+                    slug = re.sub(r"[^a-z0-9-]+", "-", k.lower()).strip("-") or "var"
+                    h = hashlib.sha256(k.encode()).hexdigest()[:6]
+                    base = f"{_name(t)}-var-{slug}"
+                    hashed = f"{base[:246].rstrip('-') or 'c'}-{h}"
+                    cname = base if k == slug and len(base) <= 253 else hashed
+                    existing = self.api.find("Claim", cname, ns)
+                    if existing is not None and existing["spec"].get("var") != k:
+                        cname = hashed
+                        existing = self.api.find("Claim", cname, ns)
+                    if existing is None:
+                        self.api.create(_obj("Claim", ns, cname, {
+                            "case": t["spec"]["case"],
+                            "author": t["spec"].get("assignee") or "controller",
+                            "kind": "captured",
+                            "content": f"{k} = {json.dumps(v, sort_keys=True)}",
+                            "sources": [{"kind": "Task", "name": _name(t)}],
+                            "task": _name(t),
+                            "var": k,
+                            "value": v,
+                        }))
+            except Exception as e:  # noqa: BLE001 - execution failure is evidence
+                self.api.patch_status("Task", _name(t), ns, {"phase": "Failed", "reason": str(e)[:500]})
+
     # 4. think: every active member takes one billed turn -------------------
     def context(self, ns: str, me: dict, turn: int) -> dict:
         mission = self.api.get("Mission", ns)
@@ -128,6 +195,37 @@ class Fleet:
                for e in self.api.list("Encounter", ns)
                if e["spec"].get("turn") == turn and _name(me) in (e["spec"]["a"], e["spec"]["b"])}
         lessons = [x for c in self.api.list("Course", ns) for x in c.get("status", {}).get("lessons", [])]
+        all_tasks = self.api.list("Task", ns)
+        tasks_by_name = {_name(t): t for t in all_tasks}
+        my_tasks = []
+        for t in all_tasks:
+            if not case or t["spec"]["case"] != _name(case) or _phase(t, "Planned") in TASK_TERMINAL:
+                continue
+            assignee = t["spec"].get("assignee")
+            if assignee is not None and assignee != _name(me):
+                continue
+            upstream = {d: tasks_by_name[d].get("status", {}).get("vars", {})
+                        for d in t["spec"].get("dependsOn", []) if d in tasks_by_name}
+            my_tasks.append({
+                "name": _name(t), "title": t["spec"]["title"], "objective": t["spec"]["objective"],
+                "phase": _phase(t, "Planned"), "blocked": t.get("status", {}).get("blocked", False),
+                "requires": t["spec"].get("requires", []), "vars": t.get("status", {}).get("vars", {}),
+                "upstreamVars": upstream,
+            })
+        all_claims = self.api.list("Claim", ns)
+        high_claims = [c for c in all_claims if c["spec"].get("highLevel") and c.get("status", {}).get("validity", "Valid") == "Valid"]
+        case_claims = [c for c in all_claims if case and c["spec"]["case"] == _name(case)][-n:]
+        seen_claims: dict[str, dict] = {}
+        for c in high_claims + case_claims:
+            seen_claims[_name(c)] = {
+                "name": _name(c), "kind": c["spec"]["kind"], "content": c["spec"]["content"],
+                "highLevel": bool(c["spec"].get("highLevel")), "sources": c["spec"]["sources"],
+                "validity": c.get("status", {}).get("validity", "Valid"),
+            }
+        always_rules = [{"name": _name(r), "description": r["spec"].get("description", ""), "body": r["spec"]["body"]}
+                        for r in self.api.list("Rule", ns) if r["spec"]["scope"] == "always"]
+        auto_skills = [{"name": _name(sk), "description": sk["spec"]["description"]}
+                       for sk in self.api.list("Skill", ns) if sk["spec"].get("autoInvoke", True)]
         def brief(m: dict) -> dict:
             return {"name": _name(m)} | {k: m["spec"].get(k, []) for k in ("author", "kind", "title", "body", "cites")}
         return {
@@ -146,6 +244,10 @@ class Fleet:
                       if e["spec"]["reason"] == "ask" and e["spec"]["b"] == _name(me) and not e.get("status", {}).get("answer")],
             "inventions": [{"name": _name(i), "title": i["spec"]["title"], "author": i["spec"]["author"]} | i.get("status", {})
                            for i in self.api.list("Invention", ns)][-n:],
+            "tasks": my_tasks,
+            "claims": list(seen_claims.values()),
+            "rules": always_rules,
+            "skills": auto_skills,
             "lastRefusal": me.get("status", {}).get("lastRefusal"),
         }
 
@@ -198,6 +300,52 @@ class Fleet:
                 spec["check"] = inv["check"]
             self.api.create(_obj("Invention", ns, name, spec))
             made.append(f"Invention/{name}")
+        for i, t in enumerate(action.get("tasks", []) or []):
+            tname = t.get("name") or f"{mine}-t{turn}-task-{i}"
+            tspec: dict[str, Any] = {
+                "case": _name(case), "title": t.get("title", ""), "objective": t.get("objective", ""),
+                "dependsOn": t.get("dependsOn", []), "requires": t.get("requires", []), "needs": t.get("needs", []),
+            }
+            if t.get("assignee"):
+                tspec["assignee"] = t["assignee"]
+            if t.get("run") is not None:
+                tspec["run"] = t["run"]
+            self.api.create(_obj("Task", ns, tname, tspec))
+            made.append(f"Task/{tname}")
+        claim_names: list[str] = []
+        for i, cl in enumerate(action.get("claims", []) or []):
+            if cl.get("kind") == "captured":
+                raise ApiError("fabricated_capture", "minds cannot create captured claims; values are captured only by task execution")
+            cname = cl.get("name") or f"{mine}-t{turn}-claim-{i}"
+            cspec: dict[str, Any] = {
+                "case": _name(case), "author": mine, "kind": cl.get("kind", "synthesized"),
+                "content": cl.get("content", ""), "sources": cl.get("sources", []),
+            }
+            if cl.get("task"):
+                cspec["task"] = cl["task"]
+            if cl.get("highLevel") is not None:
+                cspec["highLevel"] = cl["highLevel"]
+            self.api.create(_obj("Claim", ns, cname, cspec))
+            claim_names.append(cname)
+            made.append(f"Claim/{cname}")
+        for ct in action.get("complete_tasks", []) or []:
+            tname = ct.get("task", "")
+            task_obj = self.api.get("Task", tname, ns)
+            if any(_phase(self.api.get("Task", d, ns), "Planned") != "Completed" for d in task_obj["spec"].get("dependsOn", [])):
+                raise ApiError("task_blocked", f"Task {tname} is blocked by incomplete dependencies")
+            missing = [k for k in task_obj["spec"].get("requires", []) if k not in task_obj.get("status", {}).get("vars", {})]
+            if missing:
+                raise ApiError("unclaimed_task", f"Task {tname} is missing required vars: {missing}")
+            ref = ct.get("claim")
+            cname = claim_names[ref] if isinstance(ref, int) and 0 <= ref < len(claim_names) else (ref if isinstance(ref, str) else "")
+            claim_obj = self.api.find("Claim", cname, ns) if cname else None
+            cites_task = bool(claim_obj and claim_obj["spec"]["kind"] == "synthesized" and (
+                claim_obj["spec"].get("task") == tname or any(s == {"kind": "Task", "name": tname} for s in claim_obj["spec"]["sources"])
+            ))
+            if not cites_task:
+                raise ApiError("unclaimed_task", f"Task {tname} requires a synthesized Claim citing it to complete")
+            self.api.patch_status("Task", tname, ns, {"phase": "Completed", "blocked": False, "claim": cname})
+            made.append(f"Task/{tname}:Completed")
         if asked:
             raise ApiError("turned_away", f"{mine} left questions unanswered: {sorted(asked)}")
         if absent is not None:
@@ -264,6 +412,8 @@ class Fleet:
                         r = self.checker.run(c[arm], c.get("image"))
                         runs[arm].append(r)
                         self._bill(ns, case, seconds=r.get("seconds", 0))
+                        if not isinstance(r.get("metric"), (int, float)) or isinstance(r.get("metric"), bool):
+                            raise ValueError("invention check output has no numeric metric")
             except Exception as e:  # noqa: BLE001 - any failure is evidence
                 self.api.patch_status("Invention", _name(inv), ns, {"phase": "Inconclusive", "reason": str(e)[:500], "runs": runs})
                 continue
@@ -305,6 +455,66 @@ class Fleet:
             self.api.patch_status("Invention", _name(inv), ns, {"phase": "Released", "reason": None, "licence": licence,
                                                                 "releasedTurn": turn, "opened": opened})
 
+    # 7b. validate: topological staleness propagation over the Claim DAG ----
+    def validate(self, ns: str, turn: int) -> None:
+        claims = self.api.list("Claim", ns)
+        by_name = {_name(c): c for c in claims}
+        deps = {n: {s["name"] for s in c["spec"]["sources"] if s["kind"] == "Claim" and s["name"] in by_name}
+                for n, c in by_name.items()}
+        order: list[str] = []
+        ready = sorted(n for n, d in deps.items() if not d)
+        rem = {n: set(d) for n, d in deps.items()}
+        while ready:
+            cur = ready.pop(0)
+            order.append(cur)
+            for nxt, d in rem.items():
+                if cur in d:
+                    d.remove(cur)
+                    if not d:
+                        ready.append(nxt)
+                        ready.sort()
+        validity: dict[str, str] = {}
+        for n in order:
+            c = by_name[n]
+            fp_items = []
+            upstream_bad = False
+            for src in c["spec"]["sources"]:
+                obj = self.api.find(src["kind"], src["name"], ns)
+                if obj is None:
+                    upstream_bad = True
+                    fp_items.append({"kind": src["kind"], "name": src["name"], "missing": True})
+                    continue
+                st = obj.get("status", {})
+                if src["kind"] == "Task":
+                    failed = st.get("phase") == "Failed"
+                    upstream_bad = upstream_bad or failed
+                    fp_items.append({"kind": "Task", "name": src["name"], "vars": st.get("vars", {}), "failed": failed})
+                elif src["kind"] == "Claim":
+                    uv = validity.get(src["name"], st.get("validity", "Valid"))
+                    upstream_bad = upstream_bad or uv in ("Stale", "Refuted")
+                    fp_items.append({"kind": "Claim", "name": src["name"], "validity": uv,
+                                     "value": obj["spec"].get("value"), "content": obj["spec"]["content"]})
+                elif src["kind"] == "Invention":
+                    fp_items.append({"kind": "Invention", "name": src["name"], "phase": st.get("phase"),
+                                     "verdict": st.get("verdict"), "evidence": st.get("evidence")})
+                else:
+                    fp_items.append({"kind": src["kind"], "name": src["name"], "rv": obj["metadata"]["resourceVersion"]})
+            digest = hashlib.sha256(json.dumps(fp_items, sort_keys=True).encode()).hexdigest()[:16]
+            st = c.get("status", {})
+            prev_digest = st.get("sourceDigest")
+            cur_val = st.get("validity", "Valid")
+            if upstream_bad:
+                new_val = "Stale"
+            elif prev_digest is None:
+                new_val = "Valid"
+            elif prev_digest != digest:
+                new_val = "Stale"
+            else:
+                new_val = cur_val
+            validity[n] = new_val
+            if st.get("validity") != new_val or prev_digest != digest:
+                self.api.patch_status("Claim", n, ns, {"validity": new_val, "sourceDigest": digest, "validatedTurn": turn})
+
     # 8. college: the lab teaches itself ------------------------------------
     def college(self, ns: str, turn: int) -> None:
         memos = [m for m in self.api.list("Memo", ns) if m["spec"]["kind"] in ("lore", "review", "discovery", "answer")]
@@ -323,10 +533,12 @@ class Fleet:
         self.staff(ns)
         self.fund(ns, t)
         report["encounters"] = [_name(e) for e in self.corridor(ns, t)]
+        self.schedule(ns, t)
         self.think(ns, t, report)
         self.systems(ns)
         self.develop(ns)
         self.release(ns, t)
+        self.validate(ns, t)
         self.college(ns, t)
         phases: dict[str, int] = {}
         for inv in self.api.list("Invention", ns):

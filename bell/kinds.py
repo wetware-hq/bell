@@ -23,6 +23,12 @@ MODES = ("theory", "experiment", "practice")
 MEMO_KINDS = ("idea", "discovery", "lore", "review", "answer", "question")
 DIRECTIONS = ("max", "min")
 LICENCES = ("royalty-free", "closed")
+CURIOSITY = ("low", "medium", "high")
+INDEPENDENCE = ("low", "medium", "high", "infinity")
+CLAIM_KINDS = ("captured", "synthesized")
+CLAIM_SOURCES = ("Memo", "Claim", "Task", "Invention")
+RULE_SCOPES = ("always", "manual")
+TASK_TERMINAL = ("Completed", "Failed", "Cancelled")
 
 Errors = list[tuple[str, str]]
 
@@ -129,6 +135,9 @@ def member(s: dict) -> Errors:
     _str(s, "discipline", e)
     _str(s, "mode", e, MODES)
     _str(s, "mind", e, required=False)
+    _str(s, "curiosity", e, CURIOSITY, required=False)
+    _str(s, "independence", e, INDEPENDENCE, required=False)
+    _str(s, "parent", e, required=False)
     f = DEFAULTS["freedom"]
     _num(s, "freedom", e, lo=0, hi=1, required=False)
     v = s.get("freedom")
@@ -203,6 +212,65 @@ def course(s: dict) -> Errors:
     return e
 
 
+def task(s: dict) -> Errors:
+    e: Errors = []
+    _str(s, "case", e)
+    _str(s, "title", e)
+    _str(s, "objective", e)
+    _str(s, "assignee", e, required=False)
+    _names(s, "dependsOn", e)
+    _names(s, "requires", e)
+    _names(s, "needs", e)
+    r = s.get("run")
+    if r is not None:
+        if not isinstance(r, dict) or not _command(r.get("argv")):
+            e.append(("invalid", "spec.run must be {argv: [str], image?}"))
+        elif r.get("image") is not None and (not isinstance(r["image"], str) or not r["image"]):
+            e.append(("invalid", "spec.run.image must be a non-empty string"))
+    return e
+
+
+def claim(s: dict) -> Errors:
+    e: Errors = []
+    _str(s, "case", e)
+    _str(s, "author", e)
+    _str(s, "kind", e, CLAIM_KINDS)
+    _str(s, "content", e)
+    _str(s, "task", e, required=False)
+    _str(s, "var", e, required=False)
+    hl = s.get("highLevel")
+    if hl is not None and not isinstance(hl, bool):
+        e.append(("invalid", "spec.highLevel must be a boolean"))
+    sources = s.get("sources")
+    if not isinstance(sources, list) or not sources:
+        e.append(("ungrounded_claim", "a Claim must cite at least one source"))
+    else:
+        for src in sources:
+            if not isinstance(src, dict) or src.get("kind") not in CLAIM_SOURCES or not isinstance(src.get("name"), str) or not src["name"]:
+                e.append(("invalid", f"each source must be {{kind: {list(CLAIM_SOURCES)}, name: str}}"))
+    return e
+
+
+def rule(s: dict) -> Errors:
+    e: Errors = []
+    _str(s, "scope", e, RULE_SCOPES)
+    _str(s, "body", e)
+    if isinstance(s.get("body"), str) and len(s["body"]) > DEFAULTS["ruleMaxChars"]:
+        e.append(("invalid", f"spec.body exceeds {DEFAULTS['ruleMaxChars']} characters"))
+    _str(s, "description", e, required=False)
+    return e
+
+
+def skill(s: dict) -> Errors:
+    e: Errors = []
+    _str(s, "description", e)
+    _str(s, "steps", e)
+    ai = s.get("autoInvoke")
+    if ai is not None and not isinstance(ai, bool):
+        e.append(("invalid", "spec.autoInvoke must be a boolean"))
+    return e
+
+
 KINDS: dict[str, dict[str, Any]] = {
     "Mission": {"plural": "missions", "namespaced": False, "validate": mission},
     "Need": {"plural": "needs", "namespaced": True, "validate": need},
@@ -214,6 +282,10 @@ KINDS: dict[str, dict[str, Any]] = {
     "Encounter": {"plural": "encounters", "namespaced": True, "validate": encounter},
     "Invention": {"plural": "inventions", "namespaced": True, "validate": invention},
     "Course": {"plural": "courses", "namespaced": True, "validate": course},
+    "Task": {"plural": "tasks", "namespaced": True, "validate": task},
+    "Claim": {"plural": "claims", "namespaced": True, "validate": claim, "immutable": True},
+    "Rule": {"plural": "rules", "namespaced": True, "validate": rule},
+    "Skill": {"plural": "skills", "namespaced": True, "validate": skill},
 }
 PLURALS: dict[str, str] = {v["plural"]: k for k, v in KINDS.items()}
 Validator = Callable[[dict], Errors]

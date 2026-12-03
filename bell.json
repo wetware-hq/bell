@@ -233,12 +233,175 @@
       "phrase": "circumscribed freedom"
     }
   },
+  "qualia": {
+    "title": "Qualia Documentation (Quadrillion Labs)",
+    "repo": "https://github.com/quadrillion-labs/docs",
+    "commit": "49767ed1390ec0a150ef9dfc7a30da7b6780b3d7",
+    "license": "MIT",
+    "use": "cite only; never vendored",
+    "files": {
+      "tasks.mdx": {
+        "sha256": "195bf809555f12504f4a02d1af10a5de94748a0dc3f1cb3ab717e853c1bad4cc"
+      },
+      "knowledge.mdx": {
+        "sha256": "4ac50d65102a1cdef85e50a359d1cea15c7dafc5259b35adb1b3ee34f5a60f22"
+      },
+      "q-vars.mdx": {
+        "sha256": "07e49f58c2e6f370ee7a404d0cf5bb7134833b0af24c7699f05023ef5de48ae5"
+      },
+      "agents.mdx": {
+        "sha256": "d89829e8f617c618f42be624666ef3393f1caa9cb1da0b72b5e5f981ca7a7e3a"
+      },
+      "autonomous-mode.mdx": {
+        "sha256": "1050aa23a6a8b0385037a249e4619f4e61b01f74ec534820a0d50b5315e20ef2"
+      },
+      "rules.mdx": {
+        "sha256": "783b6d6dd1e2aadac96866143e0f833d130a2f4d6ec10e0498163c1d56c120e6"
+      },
+      "skills.mdx": {
+        "sha256": "f0bee965deca28d4db1558f99df8bfeed6215b412e22a5b79c6982a124df76d1"
+      }
+    },
+    "cites": {
+      "qualia.task.dag": {
+        "file": "tasks.mdx",
+        "line": 6,
+        "phrase": "directed acyclic graph (DAG)"
+      },
+      "qualia.task.lifecycle": {
+        "file": "tasks.mdx",
+        "line": 22,
+        "phrase": "Tasks move through a defined lifecycle:"
+      },
+      "qualia.task.blocking": {
+        "file": "tasks.mdx",
+        "line": 44,
+        "phrase": "Blocking is tracked separately from status"
+      },
+      "qualia.task.edit": {
+        "file": "tasks.mdx",
+        "line": 72,
+        "phrase": "Once a task moves to **in_progress**, it can no longer be edited or deleted"
+      },
+      "qualia.task.terminal": {
+        "file": "tasks.mdx",
+        "line": 81,
+        "phrase": "Terminal tasks (completed, failed, cancelled) cannot be reassigned."
+      },
+      "qualia.claim.provenance": {
+        "file": "knowledge.mdx",
+        "line": 6,
+        "phrase": "captures this knowledge as **claims** with clear provenance back to evidence."
+      },
+      "qualia.claim.captured": {
+        "file": "knowledge.mdx",
+        "line": 27,
+        "phrase": "These claims mirror the evidence — when the cell changes, the claim is revalidated"
+      },
+      "qualia.claim.synthesized": {
+        "file": "knowledge.mdx",
+        "line": 33,
+        "phrase": "Combine multiple sources (cells, files, other claims)"
+      },
+      "qualia.claim.highlevel": {
+        "file": "knowledge.mdx",
+        "line": 44,
+        "phrase": "Injected into the AI's context during generation"
+      },
+      "qualia.claim.dag": {
+        "file": "knowledge.mdx",
+        "line": 75,
+        "phrase": "Visual DAG of claim relationships"
+      },
+      "qualia.claim.validate": {
+        "file": "knowledge.mdx",
+        "line": 84,
+        "phrase": "Check this claim and all claims it depends on"
+      },
+      "qualia.claim.completion": {
+        "file": "knowledge.mdx",
+        "line": 102,
+        "phrase": "Tasks require synthesized claims for completion"
+      },
+      "qualia.qvars.flow": {
+        "file": "q-vars.mdx",
+        "line": 14,
+        "phrase": "**Declare required variables** on a task"
+      },
+      "qualia.qvars.noset": {
+        "file": "q-vars.mdx",
+        "line": 72,
+        "phrase": "There's no `Q_VARS.set()` method"
+      },
+      "qualia.qvars.hallucinate": {
+        "file": "q-vars.mdx",
+        "line": 72,
+        "phrase": "ensures that agents never hallucinate values"
+      },
+      "qualia.qvars.isolation": {
+        "file": "q-vars.mdx",
+        "line": 104,
+        "phrase": "Task-scoped isolation"
+      },
+      "qualia.style.curiosity": {
+        "file": "autonomous-mode.mdx",
+        "line": 29,
+        "phrase": "How much the agent explores beyond your immediate request:"
+      },
+      "qualia.style.independence": {
+        "file": "autonomous-mode.mdx",
+        "line": 39,
+        "phrase": "How much the agent assumes versus asks:"
+      },
+      "qualia.agent.hierarchy": {
+        "file": "agents.mdx",
+        "line": 47,
+        "phrase": "See parent-child relationships between agents"
+      },
+      "qualia.agent.confirm": {
+        "file": "agents.mdx",
+        "line": 70,
+        "phrase": "require your approval first"
+      },
+      "qualia.agent.parallel": {
+        "file": "agents.mdx",
+        "line": 24,
+        "phrase": "running multiple agents in parallel."
+      },
+      "qualia.rule.always": {
+        "file": "rules.mdx",
+        "line": 23,
+        "phrase": "Applied automatically to every conversation:"
+      },
+      "qualia.rule.stack": {
+        "file": "rules.mdx",
+        "line": 101,
+        "phrase": "Rules stack"
+      },
+      "qualia.rule.limit": {
+        "file": "rules.mdx",
+        "line": 14,
+        "phrase": "up to 20,000 characters"
+      },
+      "qualia.skill.auto": {
+        "file": "skills.mdx",
+        "line": 23,
+        "phrase": "When enabled, the skill appears in the agent's available tools:"
+      },
+      "qualia.skill.vs": {
+        "file": "skills.mdx",
+        "line": 122,
+        "phrase": "rules for how to work, skills for what to do."
+      }
+    }
+  },
   "defaults": {
     "replicates": 3,
     "encountersPerTurn": 2,
     "coursePeriod": 4,
     "lessons": 5,
     "memosInContext": 6,
+    "ruleMaxChars": 20000,
     "freedom": {
       "min": 0.1,
       "max": 0.9,
@@ -261,6 +424,13 @@
     "implausible",
     "uneconomical",
     "closed_loop",
-    "unknown_cite"
+    "unknown_cite",
+    "cyclic_dependency",
+    "task_active",
+    "task_blocked",
+    "unclaimed_task",
+    "ungrounded_claim",
+    "cyclic_claim",
+    "fabricated_capture"
   ]
 }

@@ -12,8 +12,8 @@ def parse(stdout: str) -> dict:
         line = line.strip()
         if line.startswith("{"):
             out = json.loads(line)
-            if not isinstance(out.get("metric"), (int, float)):
-                raise ValueError("check output has no numeric metric")
+            if not isinstance(out.get("metric"), (int, float)) and not isinstance(out.get("vars"), dict):
+                raise ValueError("check output has no numeric metric or vars object")
             return out
     raise ValueError("check printed no JSON line")
 

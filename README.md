@@ -3,6 +3,7 @@
 **Bell Labs mode:** a fleet mode for continuous invention. Bell Labs' operating structure is distilled into a Kubernetes-style JSON-over-HTTP control plane that runs on Modal.
 
 - [docs/distil-bell-labs.md](docs/distil-bell-labs.md): the primitives, cited to *The Idea Factory* and ordered by generality, each mapped to the rule that enforces it.
+- [docs/distil-qualia.md](docs/distil-qualia.md): Qualia's research-agent primitives (Task DAG, `Q_VARS` capture, grounded Claim provenance, Rules, Skills), cited to `quadrillion-labs/docs` and ordered by generality (WET-133).
 - [docs/api.md](docs/api.md): kinds, endpoints and refusal codes for `bell.wetware/v1`.
 - [bell.json](bell.json): source pin (sha256), cites, defaults and refusal codes.
 

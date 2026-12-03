@@ -7,10 +7,10 @@ import hashlib
 import threading
 from typing import Any
 
-from .kinds import API_VERSION, KINDS, NAME
+from .kinds import API_VERSION, KINDS, NAME, TASK_TERMINAL
 from .store import EVENT_PREFIX, MappingStore
 
-CODES = {"not_found": 404, "conflict": 409, "immutable": 409}
+CODES = {"not_found": 404, "conflict": 409, "immutable": 409, "task_active": 409}
 
 
 def _locked(fn):
@@ -108,13 +108,27 @@ class Server:
             raise ApiError("invalid", f"{kind} is namespaced; metadata.namespace is required")
         return kind, ns, md["name"]
 
-    def _admit(self, kind: str, ns: str | None, spec: dict) -> None:
+    def _admit(self, kind: str, ns: str | None, spec: dict, name: str) -> None:
         errs = self.meta(kind)["validate"](spec)
         if errs:
             raise ApiError(errs[0][0], "; ".join(m for _, m in errs))
         if ns is not None and self.find("Mission", ns) is None:
             raise ApiError("not_found", f"namespace (Mission) {ns} not found")
-        self._refs(kind, ns, spec)
+        self._refs(kind, ns, spec, name)
+
+    def _has_cycle(self, ns: str | None, kind: str, target: str, starts: list[str], edges) -> bool:
+        seen, stack = set(), list(starts)
+        while stack:
+            cur = stack.pop()
+            if cur == target:
+                return True
+            if cur in seen:
+                continue
+            seen.add(cur)
+            obj = self.find(kind, cur, ns)
+            if obj is not None:
+                stack.extend(edges(obj["spec"]))
+        return False
 
     def _need(self, kind: str, ns: str | None, name: str, reason: str = "not_found") -> dict:
         obj = self.find(kind, name, ns)
@@ -128,11 +142,13 @@ class Server:
             raise ApiError("case_closed", f"Case {name} is closed")
         return c
 
-    def _refs(self, kind: str, ns: str | None, s: dict) -> None:
+    def _refs(self, kind: str, ns: str | None, s: dict, name: str) -> None:
         if kind == "Group":
             self._need("Case", ns, s["case"], "unbilled")
         elif kind == "Member":
             self._need("Group", ns, s["group"])
+            if s.get("parent"):
+                self._need("Member", ns, s["parent"])
         elif kind == "Memo":
             self._open_case(ns, s["case"])
             self._need("Member", ns, s["author"])
@@ -153,6 +169,35 @@ class Server:
                 self._need("Need", ns, n)
         elif kind == "Need" and s.get("source") == "derived":
             self._need("Invention", ns, s["from"])
+        elif kind == "Task":
+            self._open_case(ns, s["case"])
+            if s.get("assignee"):
+                self._need("Member", ns, s["assignee"])
+            deps = s.get("dependsOn", [])
+            for d in deps:
+                if d == name:
+                    raise ApiError("cyclic_dependency", f"Task {name} cannot depend on itself")
+                self._need("Task", ns, d)
+            if self._has_cycle(ns, "Task", name, deps, lambda sp: sp.get("dependsOn", [])):
+                raise ApiError("cyclic_dependency", f"Task {name} introduces a dependency cycle")
+            for n in s.get("needs", []):
+                self._need("Need", ns, n)
+        elif kind == "Claim":
+            self._open_case(ns, s["case"])
+            if not (s["kind"] == "captured" and s["author"] == "controller"):
+                self._need("Member", ns, s["author"])
+            claim_deps = []
+            for src in s["sources"]:
+                if src["kind"] == "Claim":
+                    if src["name"] == name:
+                        raise ApiError("cyclic_claim", f"Claim {name} cannot cite itself")
+                    claim_deps.append(src["name"])
+                self._need(src["kind"], ns, src["name"], "ungrounded_claim")
+            if self._has_cycle(ns, "Claim", name, claim_deps,
+                               lambda sp: [x["name"] for x in sp.get("sources", []) if x["kind"] == "Claim"]):
+                raise ApiError("cyclic_claim", f"Claim {name} introduces a provenance cycle")
+            if s.get("task"):
+                self._need("Task", ns, s["task"])
 
     @_locked
     def create(self, obj: dict) -> dict:
@@ -160,7 +205,7 @@ class Server:
         key = self.key(kind, ns, name)
         if self.store.get(key) is not None:
             raise ApiError("conflict", f"{kind} {name} already exists")
-        self._admit(kind, ns, obj["spec"])
+        self._admit(kind, ns, obj["spec"], name)
         rv = self.store.next_rv()
         md = {k: v for k, v in obj["metadata"].items() if k in ("name", "namespace", "labels", "annotations", "ownerReferences")}
         md.update(uid=hashlib.sha256(f"{key}@{rv}".encode()).hexdigest()[:16], resourceVersion=str(rv), generation=1)
@@ -176,10 +221,16 @@ class Server:
         cur = self.get(kind, name, ns)
         if self.meta(kind).get("immutable") and obj["spec"] != cur["spec"]:
             raise ApiError("immutable", f"{kind} is immutable; write a new one that cites it")
+        if kind == "Task" and obj["spec"] != cur["spec"]:
+            phase = cur.get("status", {}).get("phase", "Planned")
+            if phase == "InProgress":
+                raise ApiError("task_active", f"Task {name} is InProgress; pause it before editing")
+            if phase in TASK_TERMINAL:
+                raise ApiError("task_active", f"Task {name} is {phase} and cannot be modified")
         want = obj["metadata"].get("resourceVersion")
         if want is not None and str(want) != cur["metadata"]["resourceVersion"]:
             raise ApiError("conflict", f"resourceVersion {want} is stale")
-        self._admit(kind, ns, obj["spec"])
+        self._admit(kind, ns, obj["spec"], name)
         rv = self.store.next_rv()
         if obj["spec"] != cur["spec"]:
             cur["metadata"]["generation"] += 1
@@ -212,13 +263,20 @@ class Server:
         return copy.deepcopy(cur)
 
     @_locked
-    def delete(self, kind: str, name: str, namespace: str | None = None) -> dict:
+    def delete(self, kind: str, name: str, namespace: str | None = None, *, _force: bool = False) -> dict:
         cur = self.get(kind, name, namespace)
+        if not _force and kind == "Task":
+            if cur.get("status", {}).get("phase") == "InProgress":
+                raise ApiError("task_active", f"Task {name} is InProgress; pause it before deleting")
+            dependents = [t["metadata"]["name"] for t in self.list("Task", namespace)
+                          if name in t["spec"].get("dependsOn", [])]
+            if dependents:
+                raise ApiError("conflict", f"Task {name} is depended on by {dependents}; remove dependencies first")
         if kind == "Mission":
             for k, m in KINDS.items():
                 if m["namespaced"]:
                     for o in self.list(k, name):
-                        self.delete(k, o["metadata"]["name"], name)
+                        self.delete(k, o["metadata"]["name"], name, _force=True)
         self.store.pop(self.key(kind, namespace, name))
         self._emit("DELETED", cur, self.store.next_rv())
         return cur

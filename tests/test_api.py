@@ -16,7 +16,10 @@ def http(lab):
 
 def test_discovery_lists_every_kind(http):
     kinds = {r["kind"] for r in http.get(BASE).json()["resources"]}
-    assert kinds == {"Mission", "Need", "Case", "Group", "Member", "Memo", "Corridor", "Encounter", "Invention", "Course"}
+    assert kinds == {
+        "Mission", "Need", "Case", "Group", "Member", "Memo", "Corridor",
+        "Encounter", "Invention", "Course", "Task", "Claim", "Rule", "Skill",
+    }
 
 
 def test_crud_and_status(http):
