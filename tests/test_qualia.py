@@ -271,3 +271,18 @@ def test_delete_refuses_task_with_dependents(lab):
     # Deleting the dependent first allows deleting the prerequisite
     lab.delete("Task", "t2", NS)
     lab.delete("Task", "t1", NS)
+
+
+def test_schedule_caps_long_captured_claim_names(lab):
+    fleet = Fleet(lab, ScriptedMind(lambda m, c: {}), LocalChecker())
+    fleet.staff(NS)
+    fleet.fund(NS, 0)
+    long_var = "Peak_" + "a" * 245
+    lab.create(_task("t1", assignee="brattain", requires=[long_var],
+                     run={"argv": _emit_vars({long_var: 3.14})}))
+    fleet.schedule(NS, 0)
+    assert lab.get("Task", "t1", NS)["status"]["phase"] == "InProgress"
+    claims = lab.list("Claim", NS)
+    assert len(claims) == 1
+    assert len(claims[0]["metadata"]["name"]) <= 253
+    assert claims[0]["spec"]["var"] == long_var
