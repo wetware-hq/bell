@@ -396,6 +396,8 @@ class Fleet:
                         r = self.checker.run(c[arm], c.get("image"))
                         runs[arm].append(r)
                         self._bill(ns, case, seconds=r.get("seconds", 0))
+                        if not isinstance(r.get("metric"), (int, float)) or isinstance(r.get("metric"), bool):
+                            raise ValueError("invention check output has no numeric metric")
             except Exception as e:  # noqa: BLE001 - any failure is evidence
                 self.api.patch_status("Invention", _name(inv), ns, {"phase": "Inconclusive", "reason": str(e)[:500], "runs": runs})
                 continue

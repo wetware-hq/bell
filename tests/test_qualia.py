@@ -217,3 +217,21 @@ def test_schedule_and_validate_are_idempotent(lab):
     rv = lab.get("Claim", "t1-var-x", NS)["metadata"]["resourceVersion"]
     fleet.validate(NS, 0)
     assert lab.get("Claim", "t1-var-x", NS)["metadata"]["resourceVersion"] == rv
+
+
+def test_develop_marks_vars_only_invention_check_inconclusive(lab):
+    fleet = Fleet(lab, ScriptedMind(lambda m, c: {}), LocalChecker())
+    fleet.staff(NS)
+    fleet.fund(NS, 0)
+    lab.create({"apiVersion": "bell.wetware/v1", "kind": "Memo", "metadata": {"name": "m1", "namespace": NS},
+                "spec": {"case": "case-38139", "author": "brattain", "kind": "idea", "title": "t", "body": "idea"}})
+    need = lab.list("Need", NS)[0]["metadata"]["name"]
+    lab.create({"apiVersion": "bell.wetware/v1", "kind": "Invention", "metadata": {"name": "inv1", "namespace": NS},
+                "spec": {"case": "case-38139", "author": "brattain", "memo": "m1", "needs": [need],
+                         "title": "vars only", "opens": [{"statement": "next"}],
+                         "check": {"baseline": _emit_vars({"x": 1}), "candidate": _emit_vars({"x": 2}), "replicates": 2}}})
+    lab.patch_status("Invention", "inv1", NS, {"phase": "Accepted"})
+    fleet.develop(NS)
+    inv = lab.get("Invention", "inv1", NS)
+    assert inv["status"]["phase"] == "Inconclusive"
+    assert "numeric metric" in inv["status"]["reason"]
