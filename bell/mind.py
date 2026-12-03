@@ -22,9 +22,13 @@ FORMAT = """Reply with one JSON object and nothing else:
  "ask": {"expert": member name, "question": str} | null,
  "invention": {"title": str, "memo": index into memos or memo name, "needs": [open need names],
                "check": {"baseline": [argv], "candidate": [argv], "image": str?, "replicates": int?},
-               "opens": [{"statement": str, "source": "derived", "user": str?}]} | null}
+               "opens": [{"statement": str, "source": "derived", "user": str?}]} | null,
+ "tasks": [{"name": str?, "title": str, "objective": str, "assignee": str?, "dependsOn": [task names], "requires": [var names], "needs": [need names], "run": {"argv": [str], "image": str?}?}],
+ "claims": [{"name": str?, "content": str, "sources": [{"kind": "Memo|Claim|Task|Invention", "name": str}], "task": str?, "highLevel": bool?}],
+ "complete_tasks": [{"task": task name, "claim": index into claims or claim name}]}
 Rules: you must answer every question in "asked". Checks print one JSON line {"metric": number, "cost": number}.
-An invention is released only if it is better or cheaper or both, and only if it opens new needs."""
+An invention is released only if it is better or cheaper or both, and only if it opens new needs.
+Minds may only write synthesized claims; captured claims come solely from task execution. Completing a task requires a synthesized claim citing it."""
 
 
 class ScriptedMind:
@@ -45,7 +49,10 @@ class OpenRouterMind:
 
     def think(self, member: dict, context: dict) -> dict:
         role = member["spec"]["role"]
-        system = f"{CHARTERS[role]}\nYour freedom is {member['spec'].get('freedom', 0.5)} on a 0-1 scale (circumscribed freedom).\n{FORMAT}"
+        style = ""
+        if member["spec"].get("curiosity") or member["spec"].get("independence"):
+            style = f" Research style: curiosity={member['spec'].get('curiosity', 'medium')}, independence={member['spec'].get('independence', 'high')}."
+        system = f"{CHARTERS[role]}\nYour freedom is {member['spec'].get('freedom', 0.5)} on a 0-1 scale (circumscribed freedom).{style}\n{FORMAT}"
         body = {"model": member["spec"].get("mind") or self.model, "max_tokens": self.max_tokens,
                 "response_format": {"type": "json_object"},
                 "messages": [{"role": "system", "content": system},

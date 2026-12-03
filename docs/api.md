@@ -24,12 +24,16 @@ Missions are cluster-scoped and serve as namespaces. All other kinds live in the
 | Need | `statement`, `source: economic\|operational\|cultural\|defense\|derived`, `from` (if derived), `user?` | `phase: Open\|Met\|Withdrawn`, `metBy` |
 | Case | `title`, `department: research\|systems\|development`, `budget{turns,sandboxSeconds}`, `horizonTurns?` | `phase: Open\|Closed`, `spent`, `openedTurn`, `closedReason` |
 | Group | `case`, `members[{name, role, discipline, mode, freedom?, mind?}]` | |
-| Member | `group`, `role: staff\|assistant\|instigator\|genius\|systems\|developer`, `discipline`, `mode: theory\|experiment\|practice`, `freedom?`, `mind?` (model id) | `phase: Active\|Unassigned`, `standing`, `lastRefusal`, `lastTurn` |
+| Member | `group`, `role: staff\|assistant\|instigator\|genius\|systems\|developer`, `discipline`, `mode: theory\|experiment\|practice`, `freedom?`, `mind?` (model id), `curiosity?: low\|medium\|high`, `independence?: low\|medium\|high\|infinity`, `parent?` | `phase: Active\|Unassigned`, `standing`, `lastRefusal`, `lastTurn` |
 | Memo | `author`, `case`, `kind: idea\|discovery\|lore\|review\|answer\|question`, `title`, `body`, `cites[]`, `needs[]` (immutable) | |
 | Corridor | `encountersPerTurn?`, `seed?` | |
 | Encounter | `a`, `b`, `reason: chance\|ask`, `question` (if ask), `turn` | `answer`, `answeredTurn` |
 | Invention | `case`, `author`, `title`, `memo`, `needs[]`, `check{baseline[argv], candidate[argv], image?, replicates?}`, `opens[{statement, user?}]` | `phase: Proposed\|Accepted\|Rejected\|Developed\|Refuted\|Inconclusive\|Released`, `gate`, `verdict: better\|cheaper\|both`, `evidence`, `runs`, `opened`, `licence` |
 | Course | `period?`, `lessons?` | `lessons[]`, `heldTurn` |
+| Task | `case`, `title`, `objective`, `assignee?`, `dependsOn[]`, `requires[]`, `needs[]`, `run?{argv, image?}` | `phase: Planned\|InProgress\|Completed\|Failed\|Cancelled\|Paused`, `blocked`, `vars`, `claim`, `reason` |
+| Claim | `case`, `author`, `kind: captured\|synthesized`, `content`, `sources[{kind, name}]`, `task?`, `var?`, `value?`, `highLevel?` (immutable) | `validity: Valid\|Stale\|Refuted`, `sourceDigest`, `validatedTurn` |
+| Rule | `scope: always\|manual`, `body` (max 20,000 chars), `description?` | |
+| Skill | `description`, `steps`, `autoInvoke?` | |
 
 Members are written by the `staff` controller from `Group.spec.members`; do not create them directly.
 A check prints one JSON line, `{"metric": number, "cost": number}`.
@@ -57,3 +61,10 @@ A refusal is a Kubernetes `Status` object: `{"apiVersion":"v1","kind":"Status","
 | `uneconomical` | status | systems gate: Case closed or sandbox budget spent |
 | `closed_loop` | status | developed invention opens no new Needs, so it is not released |
 | `unknown_cite` | 422 | a Memo cites a memo that does not exist |
+| `cyclic_dependency` | 422 | Task `dependsOn` introduces a cycle in the Task DAG |
+| `task_active` | 409 | spec edit or delete on an `InProgress` or terminal Task |
+| `task_blocked` | 422 | attempt to start or complete a Task with incomplete upstream dependencies |
+| `unclaimed_task` | 422 | attempt to complete a Task without a synthesized Claim citing it or missing required vars |
+| `ungrounded_claim` | 422 | a Claim has no sources or cites a nonexistent object |
+| `cyclic_claim` | 422 | Claim provenance edges introduce a cycle |
+| `fabricated_capture` | 422 | a mind attempted to create a `captured` Claim (only task execution captures vars) |
