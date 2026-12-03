@@ -265,8 +265,13 @@ class Server:
     @_locked
     def delete(self, kind: str, name: str, namespace: str | None = None, *, _force: bool = False) -> dict:
         cur = self.get(kind, name, namespace)
-        if not _force and kind == "Task" and cur.get("status", {}).get("phase") == "InProgress":
-            raise ApiError("task_active", f"Task {name} is InProgress; pause it before deleting")
+        if not _force and kind == "Task":
+            if cur.get("status", {}).get("phase") == "InProgress":
+                raise ApiError("task_active", f"Task {name} is InProgress; pause it before deleting")
+            dependents = [t["metadata"]["name"] for t in self.list("Task", namespace)
+                          if name in t["spec"].get("dependsOn", [])]
+            if dependents:
+                raise ApiError("conflict", f"Task {name} is depended on by {dependents}; remove dependencies first")
         if kind == "Mission":
             for k, m in KINDS.items():
                 if m["namespaced"]:

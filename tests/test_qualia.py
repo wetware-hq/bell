@@ -258,3 +258,16 @@ def test_schedule_disambiguates_colliding_variable_claim_names(lab):
     fleet.schedule(NS, 0)
     claims = {c["spec"]["var"]: c["spec"]["value"] for c in lab.list("Claim", NS)}
     assert claims == {"peak_gain": 12.0, "peak-gain": 15.0}
+
+
+def test_delete_refuses_task_with_dependents(lab):
+    Fleet(lab, None, None).staff(NS)
+    lab.create(_task("t1"))
+    lab.create(_task("t2", dependsOn=["t1"]))
+    lab.patch_status("Task", "t1", NS, {"phase": "Completed"})
+    with pytest.raises(ApiError) as e:
+        lab.delete("Task", "t1", NS)
+    assert e.value.reason == "conflict"
+    # Deleting the dependent first allows deleting the prerequisite
+    lab.delete("Task", "t2", NS)
+    lab.delete("Task", "t1", NS)
