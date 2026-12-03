@@ -235,3 +235,15 @@ def test_develop_marks_vars_only_invention_check_inconclusive(lab):
     inv = lab.get("Invention", "inv1", NS)
     assert inv["status"]["phase"] == "Inconclusive"
     assert "numeric metric" in inv["status"]["reason"]
+
+
+def test_staff_orders_child_members_after_parents(lab):
+    lab.create({"apiVersion": "bell.wetware/v1", "kind": "Group",
+                "metadata": {"name": "lineage", "namespace": NS},
+                "spec": {"case": "case-38139", "members": [
+                    {"name": "apprentice", "role": "staff", "discipline": "chemistry", "mode": "experiment", "parent": "mentor"},
+                    {"name": "mentor", "role": "staff", "discipline": "physics", "mode": "theory"},
+                ]}})
+    Fleet(lab, ScriptedMind(lambda m, c: {}), LocalChecker()).staff(NS)
+    assert lab.get("Member", "apprentice", NS)["spec"]["parent"] == "mentor"
+    assert lab.get("Member", "mentor", NS)["status"]["phase"] == "Active"

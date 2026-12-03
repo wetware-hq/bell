@@ -64,19 +64,28 @@ class Fleet:
     # 1. staff: groups declare members; members exist with standing --------
     def staff(self, ns: str) -> None:
         declared = set()
-        for g in self.api.list("Group", ns):
-            for m in g["spec"]["members"]:
+        pending = [(g, m) for g in self.api.list("Group", ns) for m in g["spec"]["members"]]
+        ordered: list[tuple[dict, dict]] = []
+        while pending:
+            ready = [(g, m) for g, m in pending
+                     if not m.get("parent") or self.api.find("Member", m["parent"], ns) is not None]
+            if not ready:
+                ready = pending
+            pending = [item for item in pending if item not in ready]
+            for g, m in ready:
                 declared.add(m["name"])
                 spec = {k: v for k, v in m.items() if k != "name"} | {"group": _name(g)}
                 cur = self.api.find("Member", m["name"], ns)
                 if cur is None or cur["spec"] != spec:
                     self.api.apply(_obj("Member", ns, m["name"], spec, {"group": _name(g)}))
-                cur = self.api.get("Member", m["name"], ns)
-                case = self.api.find("Case", g["spec"]["case"], ns)
-                want = "Active" if case and _phase(case, "Open") == "Open" else "Unassigned"
-                if _phase(cur, "") != want:
-                    st = cur.get("status", {})
-                    self.api.patch_status("Member", m["name"], ns, {"phase": want, "standing": st.get("standing", 0)})
+                ordered.append((g, m))
+        for g, m in ordered:
+            cur = self.api.get("Member", m["name"], ns)
+            case = self.api.find("Case", g["spec"]["case"], ns)
+            want = "Active" if case and _phase(case, "Open") == "Open" else "Unassigned"
+            if _phase(cur, "") != want:
+                st = cur.get("status", {})
+                self.api.patch_status("Member", m["name"], ns, {"phase": want, "standing": st.get("standing", 0)})
         for me in self.api.list("Member", ns):
             if _name(me) not in declared and _phase(me, "") != "Unassigned":
                 self.api.patch_status("Member", _name(me), ns, {"phase": "Unassigned"})
