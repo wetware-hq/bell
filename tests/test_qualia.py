@@ -247,3 +247,14 @@ def test_staff_orders_child_members_after_parents(lab):
     Fleet(lab, ScriptedMind(lambda m, c: {}), LocalChecker()).staff(NS)
     assert lab.get("Member", "apprentice", NS)["spec"]["parent"] == "mentor"
     assert lab.get("Member", "mentor", NS)["status"]["phase"] == "Active"
+
+
+def test_schedule_disambiguates_colliding_variable_claim_names(lab):
+    fleet = Fleet(lab, ScriptedMind(lambda m, c: {}), LocalChecker())
+    fleet.staff(NS)
+    fleet.fund(NS, 0)
+    lab.create(_task("t1", assignee="brattain", requires=["peak_gain", "peak-gain"],
+                     run={"argv": _emit_vars({"peak_gain": 12.0, "peak-gain": 15.0})}))
+    fleet.schedule(NS, 0)
+    claims = {c["spec"]["var"]: c["spec"]["value"] for c in lab.list("Claim", NS)}
+    assert claims == {"peak_gain": 12.0, "peak-gain": 15.0}

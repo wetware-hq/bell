@@ -163,8 +163,13 @@ class Fleet:
                 self.api.patch_status("Task", _name(t), ns, {"vars": captured, "reason": None})
                 for k, v in sorted(captured.items()):
                     slug = re.sub(r"[^a-z0-9-]+", "-", k.lower()).strip("-") or "var"
-                    cname = f"{_name(t)}-var-{slug}"
-                    if self.api.find("Claim", cname, ns) is None:
+                    base = f"{_name(t)}-var-{slug}"
+                    cname = base if k == slug else f"{base}-{hashlib.sha256(k.encode()).hexdigest()[:6]}"
+                    existing = self.api.find("Claim", cname, ns)
+                    if existing is not None and existing["spec"].get("var") != k:
+                        cname = f"{base}-{hashlib.sha256(k.encode()).hexdigest()[:6]}"
+                        existing = self.api.find("Claim", cname, ns)
+                    if existing is None:
                         self.api.create(_obj("Claim", ns, cname, {
                             "case": t["spec"]["case"],
                             "author": t["spec"].get("assignee") or "controller",
